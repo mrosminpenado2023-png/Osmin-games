@@ -1,6 +1,6 @@
 // Empaqueta el cliente del juego para CrazyGames: crea la carpeta portal/ (contenido de public/)
 // y un ZIP listo para subir. Uso: bun tools/make-portal-zip.js
-import { cpSync, rmSync, mkdirSync, statSync, readdirSync } from 'node:fs';
+import { cpSync, rmSync, mkdirSync, statSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const root = path.join(import.meta.dir, '..');
@@ -24,6 +24,12 @@ cpSync(pub, out, {
     return true;
   },
 });
+
+// El paquete del portal no lleva los archivos de PWA (manifest e iconos).
+// Se quitan sus etiquetas del index.html del portal para que el juego no pida archivos que no existen.
+const htmlPath = path.join(out, 'index.html');
+const html = readFileSync(htmlPath, 'utf8').replace(/^[ \t]*<link[^>]+rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\r?\n/gm, '');
+writeFileSync(htmlPath, html);
 
 const walk = (dir, base = dir) => readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
   const p = path.join(dir, d.name);

@@ -17,6 +17,7 @@ const CG = (() => {
   let initPromise = null;
   const settings = { muteAudio: false, disableChat: false };
   let instantMultiplayer = false;
+  let adsBlocked = false; // anuncios desactivados (Basic Launch, modo niños, sin conexión) o bloqueados por adblock
   let locale = '';
   let user = null;
   let inviteParams = null;
@@ -92,6 +93,13 @@ const CG = (() => {
     gameplayStart: () => call(() => sdk && sdk.game.gameplayStart()),
     gameplayStop: () => call(() => sdk && sdk.game.gameplayStop()),
     muted: () => !!settings.muteAudio,
+    adsDisabled: () => adsBlocked,
+    // Pregunta al SDK si hay un bloqueador de anuncios activo (los recompensados no se pueden mostrar)
+    checkAdblock: async () => {
+      if (!sdk || !sdk.ad || typeof sdk.ad.hasAdblock !== 'function') return false;
+      try { if (await sdk.ad.hasAdblock()) adsBlocked = true; } catch { /* ignorar */ }
+      return adsBlocked;
+    },
     chatDisabled: () => !!settings.disableChat,
     getLocale: () => locale,
     getUser: () => user,
@@ -108,7 +116,11 @@ const CG = (() => {
     // Anuncios: midgame (entre partidas) o rewarded (el jugador lo pide a cambio de un premio)
     requestAd(type, cb) {
       const c = cb || {};
-      const fail = (e) => { try { if (c.error) c.error(e || 'unavailable'); } catch { /* ignorar */ } };
+      const fail = (e) => {
+        const code = e && typeof e === 'object' ? e.code : e;
+        if (code === 'adsDisabled' || code === 'adblock') adsBlocked = true;
+        try { if (c.error) c.error(e || 'unavailable'); } catch { /* ignorar */ }
+      };
       if (!sdk || !sdk.ad || typeof sdk.ad.requestAd !== 'function') { setTimeout(() => fail('unavailable'), 0); return; }
       try {
         sdk.ad.requestAd(type, {

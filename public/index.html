@@ -17,36 +17,55 @@
 <body>
   <div id="app">
     <!-- Inicio -->
-    <section id="screen-home" class="screen active">
-      <div class="home-card">
-        <div class="lang-row">
-          <button id="lang-es" class="lang-btn">ES</button>
-          <button id="lang-en" class="lang-btn">EN</button>
-        </div>
-        <h1 class="title"><span data-i18n="title1">RESCATA TU</span> <em data-i18n="title2">ZAPATO</em></h1>
+    <section id="screen-home" class="screen active scene">
+      <div class="scene-bg" aria-hidden="true">
+        <img class="deco d-vines" src="assets/home/vines.webp" alt="">
+        <img class="deco d-box" src="assets/home/box.webp" alt="">
+        <img class="deco d-log1" src="assets/home/log1.webp" alt="">
+        <img class="deco d-log2" src="assets/home/log2.webp" alt="">
+        <img class="deco d-mascot d-croc" src="assets/home/croc.webp" alt="">
+        <img class="deco d-mascot d-dog" src="assets/home/dog.webp" alt="">
+      </div>
+      <div class="lang-row">
+        <button id="lang-es" class="lang-btn">ES</button>
+        <button id="lang-en" class="lang-btn">EN</button>
+      </div>
+      <div class="home-wrap">
+        <h1 class="title"><span data-i18n="title1">RESCATA TU</span> <em><span data-i18n="title2">ZAPATO</span><img class="title-shoe" src="assets/home/shoe.webp" alt=""></em></h1>
         <p class="subtitle" data-i18n="subtitle">Dos jugadores, dos recorridos, dos zapatos.</p>
-        <label class="field">
-          <span data-i18n="nameLabel">Tu nombre</span>
-          <input id="name-input" maxlength="14" autocomplete="off" data-i18n-ph="namePh" placeholder="Jugador">
-        </label>
-        <div class="home-buttons row">
-          <button id="btn-quick" class="btn quick" data-i18n="quick">🎲 Buscar rival al azar</button>
-        </div>
-        <div class="home-buttons row">
-          <button id="btn-create" class="btn primary" data-i18n="create">Crear sala</button>
-          <button id="btn-practice" class="btn bot" data-i18n="practice">Practicar con un bot</button>
-        </div>
-        <div class="join-row">
-          <input id="code-input" maxlength="4" autocomplete="off" spellcheck="false" data-i18n-ph="codePh" placeholder="CÓDIGO">
-          <button id="btn-join" class="btn secondary" data-i18n="join">Entrar</button>
+        <div class="home-card">
+          <label class="field">
+            <span data-i18n="nameLabel">Tu nombre</span>
+            <input id="name-input" maxlength="14" autocomplete="off" data-i18n-ph="namePh" placeholder="Jugador">
+          </label>
+          <div class="home-buttons row">
+            <button id="btn-quick" class="btn quick" data-i18n="quick">🎲 Buscar rival al azar</button>
+          </div>
+          <div class="home-buttons row">
+            <button id="btn-create" class="btn primary" data-i18n="create">Crear sala</button>
+            <button id="btn-practice" class="btn bot" data-i18n="practice">Practicar con un bot</button>
+          </div>
+          <div class="join-row row">
+            <input id="code-input" maxlength="4" autocomplete="off" spellcheck="false" data-i18n-ph="codePh" placeholder="CÓDIGO">
+            <button id="btn-join" class="btn secondary" data-i18n="join">Entrar</button>
+          </div>
         </div>
         <p id="home-msg" class="msg"></p>
-        <p class="howto" data-i18n="howto"></p>
+        <details class="howto-box">
+          <summary data-i18n="howtoBtn">❓ Cómo jugar</summary>
+          <p class="howto" data-i18n="howto"></p>
+        </details>
       </div>
     </section>
 
     <!-- Sala previa -->
-    <section id="screen-lobby" class="screen">
+    <section id="screen-lobby" class="screen scene">
+      <div class="scene-bg" aria-hidden="true">
+        <img class="deco l-vines" src="assets/home/vines.webp" alt="">
+        <img class="deco l-log2" src="assets/home/log2.webp" alt="">
+        <img class="deco l-mascot l-croc" src="assets/home/croc.webp" alt="">
+        <img class="deco l-mascot l-dog" src="assets/home/dog.webp" alt="">
+      </div>
       <div class="lobby-card">
         <div class="lobby-head">
           <div>

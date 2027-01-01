@@ -132,6 +132,17 @@ function buildTracks(seed, world = 'jungle') {
       // Ninguna caja misteriosa debe quedar encima de un obstáculo de la tormenta
       tr.boxes = tr.boxes.filter((b) => !tr.obstacles.some((o) => b.x > o.x - 120 && b.x < o.x2 + 120));
     }
+    // Caja extra de poder: justo después del último obstáculo y antes del zapato (meta),
+    // para que quien va segundo tenga una última oportunidad de ganar.
+    {
+      const ends = [
+        ...tr.obstacles.map((o) => o.x2), ...tr.pits.map((g) => g.x2), ...tr.mud.map((m) => m.x2),
+        ...tr.winds.map((w) => w.x2), ...tr.rocks.map((r) => r.x + 320), tr.storm ? tr.storm.x2 : 0,
+      ];
+      const lastEnd = ends.reduce((a, b) => Math.max(a, b), 0);
+      const bx = Math.min(TRACK_LENGTH - 260, Math.max(lastEnd + 240, TRACK_LENGTH - 700));
+      tr.boxes.push({ id: bid++, x: Math.round(bx), by: 60 });
+    }
     return tr;
   });
 }
@@ -168,7 +179,7 @@ function newState() {
   return {
     x: START_X, y: 0, vy: 0,
     slideUntil: 0, slideStart: 0, slideHold: false, downUntil: 0, downKind: null,
-    frozenUntil: 0, shieldUntil: 0, invulnUntil: 0, turboUntil: 0,
+    frozenUntil: 0, shieldUntil: 0, invulnUntil: 0, turboUntil: 0, turboUsed: false,
     bubbleUntil: 0, popped: false, thawDone: false,
     pushUntil: 0, pushVx: 0,
     pitUntil: 0, pitStartX: 0,
@@ -693,7 +704,7 @@ function botControl(room, p, now) {
   }
   // Turbo de alcance: el bot también lo usa si el rival se aleja más de 15 metros
   const foeP = room.players[1 - slot];
-  if (foeP && foeP.st && !foeP.st.finished && now >= (bot.nextTurbo || 0) && foeP.st.x - s.x >= TURBO_GAP + 80) {
+  if (foeP && foeP.st && !foeP.st.finished && !s.turboUsed && now >= (bot.nextTurbo || 0) && foeP.st.x - s.x >= TURBO_GAP + 80) {
     useTurbo(room, p, now);
     bot.nextTurbo = now + 4000;
   }
@@ -740,6 +751,8 @@ function useTurbo(room, p, now) {
   if (!f || !s || s.finished || f.finished) return;
   if (f.x - s.x < TURBO_GAP) return;
   if (now < s.turboUntil) return;
+  // El turbo solo se puede usar una vez por carrera
+  if (s.turboUsed) return;
   // Empieza la carrera turbo: el avance rápido ocurre en stepPlayer hasta quedar detrás del rival.
   s.y = 0; s.vy = 0;
   s.downUntil = 0; s.downKind = null;
@@ -749,6 +762,7 @@ function useTurbo(room, p, now) {
   s.invulnUntil = now + 800;
   s.shieldUntil = Math.max(s.shieldUntil, now + TURBO_SHIELD_MS);
   s.turboUntil = now + TURBO_MAX_MS;
+  s.turboUsed = true;
   addEv(room, p.slot, 'turbo');
   addEv(room, p.slot, 'use', 'shield');
 }
@@ -769,6 +783,7 @@ function raceState(room, now) {
         slot, x: r2(s.x), y: r2(s.y),
         slideMs: Math.max(0, s.slideUntil - now),
         turboMs: Math.max(0, s.turboUntil - now),
+        turboUsed: !!s.turboUsed,
         downMs: Math.max(0, s.downUntil - now),
         downKind: now < s.downUntil ? s.downKind : null,
         frozenMs: Math.max(0, s.frozenUntil - now),

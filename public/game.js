@@ -31,6 +31,7 @@ const STR = {
     pickOne: 'Elige un personaje para continuar.',
     conflictChar: 'Los dos eligieron el mismo personaje. Cambien uno para poder empezar.',
     waitingReady: 'Esperando a que el rival esté listo…',
+    countdown: '¡Prepárate!', howtoBtn: '❓ Cómo jugar',
     leave: 'Salir', rematch: 'Revancha',
     winnerIs: '¡Gana {n}!', youWin: '¡Ganaste!', youLose: '¡Sigue intentando!',
     youWinSub: 'Rescataste tu zapato. ¡Buen trabajo!',
@@ -79,6 +80,7 @@ const STR = {
     pickOne: 'Pick a character to continue.',
     conflictChar: 'Both players picked the same character. One of you must change it to start.',
     waitingReady: 'Waiting for the rival to get ready…',
+    countdown: 'Get ready!', howtoBtn: '❓ How to play',
     leave: 'Leave', rematch: 'Rematch',
     winnerIs: '{n} wins!', youWin: 'You win!', youLose: 'Try again!',
     youWinSub: 'You rescued your shoe. Great job!',
@@ -589,11 +591,14 @@ function maybeShowInterstitial() {
 }
 
 // Anuncio recompensado (solo en práctica contra el bot, antes de empezar)
+// Tras un anuncio no disponible, el botón se oculta 45 segundos y luego se puede reintentar.
+let rewardRetryAt = 0;
 function updateRewardUI() {
   const b = $('btn-reward');
   if (!b) return;
   const me = room && room.players ? room.players[mySlot ?? 0] : null;
-  const show = !!(CG.available() && room && room.practice && room.phase === 'lobby' && mySlot === 0 && me && !me.bonus && !me.ready);
+  // Oculto si no hay SDK, si CrazyGames tiene los anuncios desactivados o bloqueados, o tras un fallo de anuncio
+  const show = !!(CG.available() && !CG.adsDisabled() && performance.now() >= rewardRetryAt && room && room.practice && room.phase === 'lobby' && mySlot === 0 && me && !me.bonus && !me.ready);
   b.classList.toggle('hidden', !show);
   b.disabled = adBusy;
   const lab = $('reward-label');
@@ -613,10 +618,16 @@ $('btn-reward').addEventListener('click', () => {
       send({ type: 'bonus' });
       updateRewardUI();
     },
-    error: () => {
+    error: (e) => {
       if (started) Sound.setAdMuted(false);
       adBusy = false; showAdOverlay(false);
       $('lobby-msg').textContent = t('rewardedNo');
+      // El SDK avisa con el código adsDisabled o adblock: CG.adsDisabled() queda activo y el botón no vuelve a salir.
+      // Con otros errores (unfilled, other) se oculta un rato para no ofrecer un anuncio que no está disponible.
+      if (!CG.adsDisabled()) {
+        rewardRetryAt = performance.now() + 45000;
+        setTimeout(() => updateRewardUI(), 45500);
+      }
       updateRewardUI();
     },
   });
@@ -824,8 +835,9 @@ function updateTurboUI() {
   const players = lastState && lastState.players;
   const me = players && mySlot != null ? players[mySlot] : null;
   const foe = players && mySlot != null ? players[1 - mySlot] : null;
+  // El turbo solo se puede usar una vez por carrera: si ya se usó, el botón no vuelve a aparecer
   const show = !!(currentScreen === 'game' && room && room.phase === 'race' && me && foe
-    && !me.finished && !foe.finished && (foe.x - me.x) >= TURBO_GAP
+    && !me.finished && !foe.finished && !me.turboUsed && (foe.x - me.x) >= TURBO_GAP
     && performance.now() >= turboHideUntil);
   b.classList.toggle('hidden', !show);
   b.textContent = t('turbo');
@@ -2602,6 +2614,8 @@ function joinByCode(code) {
     if (ni && u && u.username && !localStorage.getItem('rys_name') && !ni.value.trim()) ni.value = String(u.username).slice(0, 14);
   });
   if (CG.muted()) Sound.setSdkMuted(true);
+  // Si CrazyGames detecta bloqueador de anuncios, los anuncios recompensados no están disponibles
+  if (CG.available()) CG.checkAdblock().then(() => updateRewardUI());
   CG.onSettingsChange((s) => {
     Sound.setSdkMuted(!!(s && s.muteAudio));
     const tgl = $('btn-mute');
