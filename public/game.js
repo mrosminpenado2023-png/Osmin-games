@@ -2489,6 +2489,8 @@ Voice.onChange = () => { updateVoiceUI(); if (currentScreen === 'lobby' && room)
   $('btn-mute').textContent = Sound.muted ? '🔇' : '🔊';
   bindTouchControls();
   bindTurbo();
+  // PWA: registra el service worker para poder instalar el juego en el teléfono
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   applyTexts();
   const params = new URLSearchParams(location.search);
   const invited = (params.get('sala') || params.get('code') || '').toUpperCase();
