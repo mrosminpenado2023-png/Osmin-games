@@ -1674,6 +1674,7 @@ function renderHalf(slot, y0, W, halfH, now, dt) {
     const frozen = ps.frozenMs > 0;
     const bubbled = (ps.bubbleMs || 0) > 0;
     const pit = ps.pitMs > 0;
+    const turboing = (ps.turboMs || 0) > 0;
     let pose = 'run', drawH = 164, bob = 0, rot = 0, alpha = 1;
 
     if (ps.finished) {
@@ -1726,11 +1727,31 @@ function renderHalf(slot, y0, W, halfH, now, dt) {
       ctx.restore();
     }
 
+    // Turbo de alcance: inclina el cuerpo hacia adelante, estela de fuego y chispas
+    if (turboing) {
+      rot = 0.16;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        const yy = feetY - (24 + i * 20) * k + Math.sin(now / 40 + i * 1.7) * 5 * k;
+        const ll = (70 + ((i * 53 + Math.floor(now / 24) * 37) % 90)) * k;
+        ctx.globalAlpha = 0.35 + 0.3 * Math.sin(now / 55 + i);
+        ctx.strokeStyle = i % 2 ? '#fde047' : '#fb923c';
+        ctx.lineWidth = (5 + (i % 3) * 2) * k;
+        ctx.beginPath();
+        ctx.moveTo(px - (50 + i * 6) * k, yy);
+        ctx.lineTo(px - (50 + i * 6) * k - ll, yy);
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (Math.random() < 0.7) spawnParts(slot, ps.x, ps.y + 20, 2, ['#fde047', '#fb923c', '#ffffff']);
+    }
+
     let img = set[pose] || set.run || null;
     if (pose === 'run' && set.runFrames && set.runFrames.length) {
-      // Animación real con los fotogramas de la hoja de sprites
+      // Animación real con los fotogramas de la hoja de sprites (más rápida durante el turbo)
       const frames = set.runFrames;
-      img = frames[Math.floor(now / 68 + slot * 3.1) % frames.length];
+      img = frames[Math.floor(now / (turboing ? 40 : 68) + slot * 3.1) % frames.length];
     } else if (pose === 'run' && set.run2 && Math.floor(now / 95 + slot * 1.7) % 2 === 0) img = set.run2;
     else if (pose === 'jump' && set.jumpFrames && set.jumpFrames.length) {
       // Salto con la hoja de sprites: agachado al despegar/aterrizar y brazos arriba en el aire

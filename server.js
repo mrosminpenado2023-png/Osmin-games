@@ -26,6 +26,8 @@ const SHIELD_MS = 6000;
 const TURBO_GAP = 750;         // 15 metros (50 px = 1 m): si el rival se aleja más, aparece el turbo
 const TURBO_BEHIND = 110;      // el turbo te deja justo detrás del rival
 const TURBO_SHIELD_MS = 4000;  // escudo que se activa junto con el turbo
+const TURBO_SPEED = 1500;      // velocidad del turbo (5 veces la velocidad normal)
+const TURBO_MAX_MS = 4000;     // tope de seguridad; el turbo termina al alcanzar al rival
 const TRAP_LIFE_MS = 8000;    // la banana queda en el suelo como trampa
 const START_X = 60;
 const MAX_ITEMS = 3;
@@ -344,6 +346,29 @@ function stepPlayer(room, slot, now, dt) {
     return;
   }
 
+  // Turbo de alcance: el personaje corre súper rápido hasta quedar justo detrás del rival,
+  // con escudo activo y sin que los obstáculos le afecten.
+  if (now < s.turboUntil) {
+    const foeP = room.players[1 - slot];
+    const f = foeP && foeP.st;
+    if (!f || f.finished) {
+      s.turboUntil = 0;
+    } else {
+      const target = Math.max(20, Math.min(TRACK_LENGTH - 80, f.x - TURBO_BEHIND));
+      s.x = Math.min(target, s.x + TURBO_SPEED * dt);
+      s.y = 0; s.vy = 0;
+      s.downUntil = 0; s.downKind = null;
+      s.frozenUntil = 0; s.bubbleUntil = 0; s.popped = true;
+      s.slideUntil = 0; s.slideHold = false;
+      s.pushUntil = 0; s.pitUntil = 0;
+      s.invulnUntil = now + 300;
+      s.shieldUntil = Math.max(s.shieldUntil, now + 600);
+      if (s.x >= target - 0.01) s.turboUntil = 0;
+      if (s.x >= TRACK_LENGTH - 40) finishRace(room, slot, now);
+      return;
+    }
+  }
+
   // Entradas: saltar y deslizarse
   if (s.queuedJump) {
     s.queuedJump = false;
@@ -454,6 +479,7 @@ function collectBoxes(room, slot, now) {
   const tr = room.tracks[slot];
   const dyn = room.dyn[slot];
   const bubbled = now < s.bubbleUntil;
+  if (now < s.turboUntil) return; // durante el turbo no se toman cajas del camino
   const sliding = now < s.slideUntil && s.y <= 0.001;
   const bodyH = sliding ? SLIDE_H : PLAYER_H;
   for (const b of tr.boxes) {
@@ -709,7 +735,7 @@ function useTurbo(room, p, now) {
   if (!f || !s || s.finished || f.finished) return;
   if (f.x - s.x < TURBO_GAP) return;
   if (now < s.turboUntil) return;
-  s.x = Math.max(20, Math.min(TRACK_LENGTH - 80, f.x - TURBO_BEHIND));
+  // Empieza la carrera turbo: el avance rápido ocurre en stepPlayer hasta quedar detrás del rival.
   s.y = 0; s.vy = 0;
   s.downUntil = 0; s.downKind = null;
   s.frozenUntil = 0; s.bubbleUntil = 0; s.popped = true;
@@ -717,7 +743,7 @@ function useTurbo(room, p, now) {
   s.pushUntil = 0; s.pitUntil = 0;
   s.invulnUntil = now + 800;
   s.shieldUntil = Math.max(s.shieldUntil, now + TURBO_SHIELD_MS);
-  s.turboUntil = now + 1200;
+  s.turboUntil = now + TURBO_MAX_MS;
   addEv(room, p.slot, 'turbo');
   addEv(room, p.slot, 'use', 'shield');
 }
