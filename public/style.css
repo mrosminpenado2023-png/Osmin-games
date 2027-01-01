@@ -196,7 +196,7 @@ input:focus { border-color: #ffd166; background: rgba(255, 255, 255, 0.16); }
 }
 
 /* ---------- Juego ---------- */
-#game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .mute-btn {
   position: absolute;
   top: 50%;
@@ -212,6 +212,48 @@ input:focus { border-color: #ffd166; background: rgba(255, 255, 255, 0.16); }
   font-size: 18px;
   cursor: pointer;
 }
+/* ---------- Controles táctiles (celular, sin mando) ---------- */
+.touch-controls {
+  position: absolute;
+  right: 10px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 13;
+  display: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+@media (any-pointer: coarse), (max-width: 700px) {
+  .touch-controls:not(.hidden) { display: flex; }
+}
+.touch-btn {
+  pointer-events: auto;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.65);
+  background: rgba(0, 0, 0, 0.42);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.touch-btn:active { background: rgba(255, 224, 102, 0.45); border-color: #ffe066; }
+.touch-items { display: flex; gap: 10px; pointer-events: none; }
+.touch-item { width: 52px; height: 52px; font-size: 24px; }
+.touch-item.empty { opacity: 0.4; }
+.touch-move { display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
+.touch-slide { width: 62px; height: 62px; font-size: 26px; }
+.touch-jump { width: 84px; height: 84px; font-size: 34px; }
 .mute-btn.vol-btn { top: calc(50% + 48px); }
 .mute-btn.mic-game-btn { top: calc(50% + 96px); }
 .mute-btn.mic-game-btn.muted { border-color: #f87171; color: #fecaca; background: rgba(80, 10, 10, 0.6); }

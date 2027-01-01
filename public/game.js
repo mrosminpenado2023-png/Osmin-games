@@ -13,7 +13,7 @@ const STR = {
     create: 'Crear sala', join: 'Entrar', codePh: 'CÓDIGO',
     quick: '🎲 Buscar rival al azar', quickSearch: 'Buscando rival… {s}s · Cancelar',
     practice: '🤖 Practicar con un bot',
-    howto: 'Crea una sala y comparte el enlace o el código con un amigo. Cada uno elige su personaje y corre por la jungla para rescatar su zapato antes que el otro. Si estás solo, pulsa «Practicar con un bot». Salta con W o ↑ (puedes saltar dos veces: una en el suelo y otra en el aire), mantén pulsada S o ↓ para deslizarte y usa tus objetos con Q, E y R. El escudo te protege de todo mientras dura. También funciona con mando (A saltar dos veces, mantener B para deslizarte, X Y RB objetos).',
+    howto: 'Crea una sala y comparte el enlace o el código con un amigo. Cada uno elige su personaje y corre por la jungla para rescatar su zapato antes que el otro. Si estás solo, pulsa «Practicar con un bot». Salta con W o ↑ (puedes saltar dos veces: una en el suelo y otra en el aire), mantén pulsada S o ↓ para deslizarte y usa tus objetos con Q, E y R. El escudo te protege de todo mientras dura. También funciona con mando (A saltar dos veces, mantener B para deslizarte, X Y RB objetos). En el celular usa los botones en pantalla: ⬆️ saltar, ⬇️ deslizarte y los objetos de la derecha.',
     invited: 'Te invitaron a la sala {c}. Escribe tu nombre y pulsa Entrar.',
     lobbyTitle: 'Sala de espera', copyLink: 'Copiar enlace', copied: '¡Enlace copiado!',
     waitingPlayer: 'Esperando al rival…', you: 'Tú',
@@ -38,6 +38,7 @@ const STR = {
     rematchSub: 'Cuando vuelvas a la sala, elige personaje y pulsa Listo.',
     goal: 'Meta', goalNear: '¡META!',
     hint: 'W/↑ saltar (2 veces: doble salto) · Mantén S/↓ para deslizarte · Q E R objetos · Escudo: inmune a todo',
+    hintTouch: '⬆️ saltar · ⬇️ deslizarse',
     incoming: { fist: '¡Puño sorpresa!', bubble: '¡Burbuja de jabón!', freeze: '¡Congelamiento!', banana: '¡Banana!', rock: '¡Roca!', blocked: '' },
     launched: { fist: '¡Puño sorpresa lanzado!', bubble: '¡Burbuja lanzada!', freeze: '¡Congelamiento lanzado!', banana: '¡Banana lanzada!', shield: '¡Escudo activado!' },
     ouch: '¡Ay!', frozen: '¡Congelado!', trapped: '¡Atrapado!',
@@ -57,7 +58,7 @@ const STR = {
     create: 'Create room', join: 'Join', codePh: 'CODE',
     quick: '🎲 Find a random rival', quickSearch: 'Looking for a rival… {s}s · Cancel',
     practice: '🤖 Practice vs bot',
-    howto: 'Create a room and share the link or the code with a friend. Each player picks a character and runs through the jungle to rescue their shoe before the other. If you are alone, press “Practice vs bot”. Jump with W or ↑ (you can jump twice: once on the ground and once in the air), hold S or ↓ to slide and use your items with Q, E and R. The shield protects you from everything while it lasts. Gamepads work too (A jumps twice, hold B to slide, X Y RB items).',
+    howto: 'Create a room and share the link or the code with a friend. Each player picks a character and runs through the jungle to rescue their shoe before the other. If you are alone, press “Practice vs bot”. Jump with W or ↑ (you can jump twice: once on the ground and once in the air), hold S or ↓ to slide and use your items with Q, E and R. The shield protects you from everything while it lasts. Gamepads work too (A jumps twice, hold B to slide, X Y RB items). On a phone, use the buttons on the screen: ⬆️ jump, ⬇️ slide and the items on the right.',
     invited: 'You were invited to room {c}. Type your name and press Join.',
     lobbyTitle: 'Waiting room', copyLink: 'Copy link', copied: 'Link copied!',
     waitingPlayer: 'Waiting for the rival…', you: 'You',
@@ -82,6 +83,7 @@ const STR = {
     rematchSub: 'Back in the room, pick a character and press Ready.',
     goal: 'Goal', goalNear: 'GOAL!',
     hint: 'W/↑ jump (twice: double jump) · Hold S/↓ to slide · Q E R items · Shield: immune to all',
+    hintTouch: '⬆️ jump · ⬇️ slide',
     incoming: { fist: "Rival's surprise fist!", bubble: "Rival's soap bubble!", freeze: "Rival's freeze!", banana: "Rival's banana!", rock: 'Rock!', blocked: '' },
     launched: { fist: 'Surprise fist launched!', bubble: 'Bubble launched!', freeze: 'Freeze launched!', banana: 'Banana launched!', shield: 'Shield on!' },
     ouch: 'Ouch!', frozen: 'Frozen!', trapped: 'Trapped!',
@@ -334,6 +336,7 @@ function connect() {
 function resetToHome(msg) {
   mySlot = null; room = null; lastState = null; race = null; resultsShown = false; lobbyCountdownAt = 0;
   slideKeyHeld = false;
+  slideTouchHeld = false;
   setSearching(false);
   Music.stop();
   Voice.reset();
@@ -728,6 +731,67 @@ function pollGamepad() {
   edge(2, () => send({ type: 'use', slot: 0 }));
   edge(3, () => send({ type: 'use', slot: 1 }));
   edge(5, () => send({ type: 'use', slot: 2 }));
+}
+
+/* ---------- Entrada táctil: botones en pantalla para celular ---------- */
+const TOUCH_UI = typeof matchMedia === 'function' && (matchMedia('(any-pointer: coarse)').matches || matchMedia('(max-width: 700px)').matches);
+const TOUCH_ITEMS = { fist: '👊', bubble: '🫧', shield: '🛡️', banana: '🍌', freeze: '❄️' };
+let slideTouchHeld = false;
+let touchItemsKey = '';
+
+function touchUI() {
+  const wrap = $('touch-controls');
+  if (!wrap) return;
+  const show = canControl();
+  wrap.classList.toggle('hidden', !show);
+  if (!show) {
+    if (slideTouchHeld) { slideTouchHeld = false; if (room && room.phase === 'race') send({ type: 'slideEnd' }); }
+    touchItemsKey = '';
+    return;
+  }
+  const ps = lastState.players[mySlot];
+  if (!ps || !ps.items) return;
+  const key = ps.items.map((it) => it || '').join(',');
+  if (key === touchItemsKey) return;
+  touchItemsKey = key;
+  wrap.querySelectorAll('.touch-item').forEach((b, i) => {
+    const it = ps.items[i];
+    b.textContent = it ? (TOUCH_ITEMS[it] || '❔') : '·';
+    b.classList.toggle('empty', !it);
+  });
+}
+
+function bindTouchControls() {
+  const wrap = $('touch-controls');
+  if (!wrap) return;
+  const jump = $('touch-jump'), slide = $('touch-slide');
+  jump.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (!canControl()) return;
+    send({ type: 'jump' }); sfx.jump();
+  });
+  slide.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (!canControl()) return;
+    slideTouchHeld = true;
+    send({ type: 'slide' }); sfx.slide();
+    try { slide.setPointerCapture(e.pointerId); } catch (_) { /* sin captura */ }
+  });
+  const endSlide = () => {
+    if (!slideTouchHeld) return;
+    slideTouchHeld = false;
+    if (room && room.phase === 'race') send({ type: 'slideEnd' });
+  };
+  slide.addEventListener('pointerup', endSlide);
+  slide.addEventListener('pointercancel', endSlide);
+  wrap.querySelectorAll('.touch-item').forEach((b) => {
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!canControl()) return;
+      send({ type: 'use', slot: Number(b.dataset.slot) });
+    });
+  });
+  wrap.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 /* ---------- Utilidades de dibujo ---------- */
@@ -2115,7 +2179,7 @@ function drawHUD(slot, y0, W, halfH, ps, local, now) {
     ctx.font = '700 ' + Math.round(12.5 * u) + 'px Segoe UI, sans-serif';
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    const txt = t('hint');
+    const txt = t(TOUCH_UI ? 'hintTouch' : 'hint');
     const tw = ctx.measureText(txt).width + 18 * u;
     roundRect(ctx, W - pad - tw, y0 + halfH - pad - 22 * u, tw, 24 * u, 9 * u); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
@@ -2131,6 +2195,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   pollGamepad();
+  touchUI();
   updateCountdown();
   Voice.tick(now);
 
@@ -2359,6 +2424,7 @@ Voice.onChange = () => { updateVoiceUI(); if (currentScreen === 'lobby' && room)
 (function init() {
   $('name-input').value = localStorage.getItem('rys_name') || '';
   $('btn-mute').textContent = Sound.muted ? '🔇' : '🔊';
+  bindTouchControls();
   applyTexts();
   const params = new URLSearchParams(location.search);
   const invited = (params.get('sala') || params.get('code') || '').toUpperCase();

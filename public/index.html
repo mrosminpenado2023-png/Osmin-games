@@ -73,6 +73,18 @@
       <button id="btn-mute" class="mute-btn" title="Sonido">🔊</button>
       <button id="btn-mic-game" class="mute-btn mic-game-btn hidden" type="button" title="Micrófono">🎙️</button>
       <button id="btn-vol" class="mute-btn vol-btn" title="Volumen">🎚️</button>
+      <!-- Botones en pantalla para jugar en celular (sin mando) -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div class="touch-items">
+          <button class="touch-btn touch-item empty" data-slot="0" type="button" aria-label="Objeto 1">·</button>
+          <button class="touch-btn touch-item empty" data-slot="1" type="button" aria-label="Objeto 2">·</button>
+          <button class="touch-btn touch-item empty" data-slot="2" type="button" aria-label="Objeto 3">·</button>
+        </div>
+        <div class="touch-move">
+          <button id="touch-slide" class="touch-btn touch-slide" type="button" aria-label="Deslizarse">⬇️</button>
+          <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Saltar">⬆️</button>
+        </div>
+      </div>
       <div id="voice-toast" class="voice-toast hidden"></div>
       <div id="vol-panel" class="vol-panel hidden">
         <label><span data-i18n="volMusic">Música</span><input id="vol-music" type="range" min="0" max="100" step="1" value="65"></label>
