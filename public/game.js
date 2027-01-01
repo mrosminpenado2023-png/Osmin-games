@@ -51,6 +51,8 @@ const STR = {
     items: { fist: 'Puño sorpresa', bubble: 'Burbuja de jabón', freeze: 'Congelamiento', shield: 'Escudo', banana: 'Banana' },
     meters: 'Meta {n} m', timer: 'Tiempo',
     turbo: '⚡ TURBO',
+    rewardBtn: 'Ver anuncio: empezar con escudo', rewardWait: 'Cargando anuncio…', rewardedNo: 'No hay anuncio disponible. Intenta de nuevo.',
+    adText: 'Publicidad en curso…', busy: 'El servidor está lleno. Intenta de nuevo en un momento.',
   },
   en: {
     title1: 'RESCUE YOUR', title2: 'SHOE',
@@ -97,6 +99,8 @@ const STR = {
     items: { fist: 'Surprise fist', bubble: 'Soap bubble', freeze: 'Freeze', shield: 'Shield', banana: 'Banana' },
     meters: 'Goal {n} m', timer: 'Time',
     turbo: '⚡ TURBO',
+    rewardBtn: 'Watch ad: start with a shield', rewardWait: 'Loading ad…', rewardedNo: 'No ad available. Try again.',
+    adText: 'Ad playing…', busy: 'The server is full. Try again in a moment.',
   },
 };
 
@@ -251,6 +255,7 @@ function loadRunSheet(src, cols, rows, uniform) {
 }
 
 async function loadAssets() {
+  CG.loadingStart();
   const jobs = [];
   // Fondos de los tres mundos: selva, hielo y ciudad
   Assets.bgs = {};
@@ -262,18 +267,7 @@ async function loadAssets() {
       img.src = src;
     }));
   }
-  const poses = ['run', 'run2', 'jump', 'slide', 'down', 'win'];
-  for (const ch of ['dog', 'unicorn']) {
-    Assets.chars[ch] = {}; Assets.portraits[ch] = {};
-    for (const pose of poses) {
-      jobs.push(loadKeyed('assets/' + ch + '_' + pose + '.jpg').then((cv) => {
-        if (cv) {
-          Assets.chars[ch][pose] = cv;
-          try { Assets.portraits[ch][pose] = cv.toDataURL('image/png'); } catch { /* ignorar */ }
-        }
-      }));
-    }
-  }
+  // Solo se usan las hojas de sprites .webp (los JPG viejos se quitaron para bajar la descarga inicial)
   // Hojas de sprites hechas a mano: fondo blanco, cuadrículas 4x3 (12 fotogramas) o 4x4 (16)
   // [personaje, pose, columnas, filas, escala uniforme]
   const sheets = [
@@ -282,7 +276,7 @@ async function loadAssets() {
     ['cat', 'run', 4, 3, false], ['cat', 'jump', 4, 3, false], ['cat', 'slide', 4, 3, false], ['cat', 'down', 4, 4, true], ['cat', 'win', 4, 3, true],
     ['drilo', 'run', 4, 3, false], ['drilo', 'jump', 4, 3, false], ['drilo', 'slide', 4, 3, false], ['drilo', 'down', 4, 4, true], ['drilo', 'win', 4, 3, true],
   ];
-  for (const ch of ['cat', 'drilo']) { Assets.chars[ch] = Assets.chars[ch] || {}; Assets.portraits[ch] = Assets.portraits[ch] || {}; }
+  for (const ch of ['dog', 'unicorn', 'cat', 'drilo']) { Assets.chars[ch] = Assets.chars[ch] || {}; Assets.portraits[ch] = Assets.portraits[ch] || {}; }
   sheets.forEach(([ch, pose, cols, rows, uniform]) => {
     jobs.push(loadRunSheet('assets/' + ch + '_' + pose + '_sheet.webp', cols, rows, uniform).then((frames) => {
       if (!frames) return;
@@ -301,6 +295,7 @@ async function loadAssets() {
   Assets.chars.drilo.jumpCfg = { ground: 1, air: [2, 4, 5, 6] };
   await Promise.all(jobs);
   assetsReady = true;
+  CG.loadingStop();
   if (room) renderLobby();
 }
 
@@ -322,7 +317,12 @@ function send(obj) {
 function connect() {
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(proto + '//' + location.host + '/ws');
+  // En CrazyGames el cliente se aloja en su dominio pero el multijugador vive en nuestro servidor.
+  // En dominio propio (Render) o en local se usa el mismo servidor que sirve el juego.
+  const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const ownBackend = isLocal || /onrender\.com$/i.test(location.hostname);
+  const backend = (CG.isPortal() && !ownBackend) ? 'wss://rescue-your-shoe.onrender.com/ws' : (proto + '//' + location.host + '/ws');
+  ws = new WebSocket(window.RYS_WS_URL || backend);
   ws.onopen = () => { connected = true; while (outQueue.length) ws.send(JSON.stringify(outQueue.shift())); };
   ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } handleMessage(m); };
   ws.onclose = () => {
@@ -336,6 +336,8 @@ function connect() {
 }
 
 function resetToHome(msg) {
+  setGameplay(false);
+  CG.leftRoom();
   mySlot = null; room = null; lastState = null; race = null; resultsShown = false; lobbyCountdownAt = 0;
   slideKeyHeld = false;
   slideTouchHeld = false;
@@ -357,7 +359,7 @@ function handleMessage(msg) {
   if (msg.type === 'queued') { setSearching(true); return; }
   if (msg.type === 'error') {
     setSearching(false);
-    $('home-msg').textContent = t(msg.code === 'full' ? 'full' : 'notfound');
+    $('home-msg').textContent = t(msg.code === 'full' ? 'full' : msg.code === 'busy' ? 'busy' : 'notfound');
     showScreen('home');
     return;
   }
@@ -366,6 +368,11 @@ function handleMessage(msg) {
     room = msg;
     if (searching) setSearching(false);
     Voice.onRoom(msg);
+    // Informar la sala al SDK de CrazyGames (invitaciones y unión desde su interfaz)
+    if (!msg.practice) {
+      const full = !!(msg.players[0] && msg.players[1]);
+      CG.updateRoom({ roomId: msg.code, isJoinable: msg.phase === 'lobby' && !full, inviteParams: { code: msg.code } });
+    }
     if (msg.phase === 'lobby' || msg.phase === 'countdown') {
       if (msg.phase === 'countdown') {
         if (!lobbyCountdownAt) lobbyCountdownAt = performance.now() + msg.startIn;
@@ -399,6 +406,7 @@ function handleMessage(msg) {
     resultsShown = false;
     Music.setWorld(msg.world || 'jungle');
     Music.start();
+    setGameplay(true);
     return;
   }
   if (msg.type === 'state') {
@@ -406,7 +414,8 @@ function handleMessage(msg) {
     if (race) processEvents(msg.ev);
     if (msg.phase === 'finished' && race) {
       Music.stop();
-      if (!resultsShown) { resultsShown = true; showResults(msg.winner); }
+      setGameplay(false);
+      if (!resultsShown) { resultsShown = true; showResults(msg.winner); maybeShowInterstitial(); }
     }
   }
 }
@@ -457,6 +466,7 @@ function renderLobby() {
   }
   cont.innerHTML = html;
   $('btn-copy').classList.toggle('hidden', !!room.practice);
+  updateRewardUI();
 
   // Selector de mundo: el anfitrión (P1) elige entre selva, hielo y ciudad
   const wb = $('world-btns');
@@ -547,6 +557,70 @@ function showResults(winnerSlot) {
   $('results').classList.remove('hidden');
   startResultsAnim(ch);
 }
+
+/* ---------- Eventos de juego y anuncios (CrazyGames SDK) ---------- */
+let gameplayOn = false;
+function setGameplay(on) {
+  on = !!on;
+  if (on === gameplayOn) return;
+  gameplayOn = on;
+  if (on) CG.gameplayStart(); else CG.gameplayStop();
+}
+
+let adBusy = false;
+function showAdOverlay(on) {
+  const el = $('ad-overlay');
+  if (el) el.classList.toggle('hidden', !on);
+}
+function endAd() {
+  adBusy = false;
+  Sound.setAdMuted(false);
+  showAdOverlay(false);
+}
+// Anuncio intersticial: solo entre partidas (pantalla de resultados), nunca a mitad de la carrera
+function maybeShowInterstitial() {
+  if (!CG.available() || adBusy) return;
+  adBusy = true;
+  CG.requestAd('midgame', {
+    started: () => { Sound.setAdMuted(true); showAdOverlay(true); },
+    finished: () => endAd(),
+    error: () => endAd(),
+  });
+}
+
+// Anuncio recompensado (solo en práctica contra el bot, antes de empezar)
+function updateRewardUI() {
+  const b = $('btn-reward');
+  if (!b) return;
+  const me = room && room.players ? room.players[mySlot ?? 0] : null;
+  const show = !!(CG.available() && room && room.practice && room.phase === 'lobby' && mySlot === 0 && me && !me.bonus && !me.ready);
+  b.classList.toggle('hidden', !show);
+  b.disabled = adBusy;
+  const lab = $('reward-label');
+  if (lab) lab.textContent = adBusy ? t('rewardWait') : t('rewardBtn');
+}
+
+$('btn-reward').addEventListener('click', () => {
+  if (!CG.available() || adBusy) return;
+  Sound.init(); sfx.tap();
+  adBusy = true; updateRewardUI();
+  let started = false;
+  CG.requestAd('rewarded', {
+    started: () => { started = true; Sound.setAdMuted(true); showAdOverlay(true); },
+    finished: () => {
+      if (started) Sound.setAdMuted(false);
+      adBusy = false; showAdOverlay(false);
+      send({ type: 'bonus' });
+      updateRewardUI();
+    },
+    error: () => {
+      if (started) Sound.setAdMuted(false);
+      adBusy = false; showAdOverlay(false);
+      $('lobby-msg').textContent = t('rewardedNo');
+      updateRewardUI();
+    },
+  });
+});
 
 /* ---------- Eventos de la carrera y partículas ---------- */
 function spawnParts(slot, x, h, n, colors, big = false) {
@@ -2091,7 +2165,8 @@ function drawHUD(slot, y0, W, halfH, ps, local, now) {
   const col = COLORS[slot];
   const pInfo = room.players[slot];
   const ch = (pInfo && pInfo.character) || (slot === 0 ? 'dog' : 'unicorn');
-  const u = Math.max(0.72, Math.min(1.3, halfH / 380));
+  // Mínimo 0.9: mantiene los textos del HUD en 11 px o más aunque la ventana sea pequeña (800x450)
+  const u = Math.max(0.9, Math.min(1.3, halfH / 380));
   const pad = 14 * u;
 
   // ---- Avatar + nombre ----
@@ -2254,6 +2329,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   pollGamepad();
+  syncSdkAudio();
   touchUI();
   updateTurboUI();
   updateCountdown();
@@ -2388,7 +2464,12 @@ $('btn-ready').addEventListener('click', () => {
 
 $('btn-copy').addEventListener('click', async () => {
   if (!room) return;
-  const url = location.origin + location.pathname + '?sala=' + room.code;
+  let url = location.origin + location.pathname + '?sala=' + room.code;
+  // Dentro de CrazyGames se usa su enlace de invitación oficial
+  try {
+    const link = await Promise.resolve(CG.inviteLink({ code: room.code }));
+    if (typeof link === 'string' && link) url = link;
+  } catch { /* usar enlace normal */ }
   try {
     await navigator.clipboard.writeText(url);
     $('lobby-msg').textContent = t('copied');
@@ -2414,7 +2495,7 @@ $('btn-rematch').addEventListener('click', () => {
 $('btn-mute').addEventListener('click', () => {
   Sound.muted = !Sound.muted;
   localStorage.setItem('rys_muted', Sound.muted ? '1' : '0');
-  $('btn-mute').textContent = Sound.muted ? '🔇' : '🔊';
+  $('btn-mute').textContent = (Sound.muted || Sound.sdkMuted) ? '🔇' : '🔊';
   Sound.init();
   Sound.applyMix();
   if (Sound.muted) Music.stop();
@@ -2438,8 +2519,10 @@ $('btn-vol').addEventListener('click', () => {
 });
 
 // Chat de voz: botón del lobby y botón durante la carrera
-$('btn-mic').addEventListener('click', () => { Sound.init(); Voice.toggleMic(); });
-$('btn-mic-game').addEventListener('click', () => { Sound.init(); Voice.toggleMic(); });
+// La voz usa micrófono y contenido de usuarios: dentro de CrazyGames queda desactivada
+function voiceAllowed() { return !CG.isPortal() && !CG.chatDisabled(); }
+$('btn-mic').addEventListener('click', () => { Sound.init(); if (voiceAllowed()) Voice.toggleMic(); });
+$('btn-mic-game').addEventListener('click', () => { Sound.init(); if (voiceAllowed()) Voice.toggleMic(); });
 
 function voiceStatusText() {
   if (Voice.state !== 'ready') return '';
@@ -2455,7 +2538,7 @@ function updateVoiceUI() {
   const st = Voice.state;
   if (lobbyBtn) {
     const row = $('voice-row');
-    const show = !!(room && !room.practice);
+    const show = !!(room && !room.practice && voiceAllowed());
     if (row) row.classList.toggle('hidden', !show);
     lobbyBtn.disabled = st === 'requesting';
     lobbyBtn.classList.toggle('on', st === 'ready' && !Voice.mutedMic);
@@ -2467,7 +2550,7 @@ function updateVoiceUI() {
     if (status) status.textContent = voiceStatusText();
   }
   if (gbtn) {
-    gbtn.classList.toggle('hidden', !(room && !room.practice));
+    gbtn.classList.toggle('hidden', !(room && !room.practice && voiceAllowed()));
     gbtn.classList.toggle('muted', st !== 'ready' || Voice.mutedMic);
     gbtn.textContent = (st === 'ready' && !Voice.mutedMic) ? '🎙️' : '🔇';
     gbtn.title = st === 'ready' ? (Voice.mutedMic ? t('micMuted') : t('micActive')) : t(st === 'denied' ? 'micDenied' : 'micEnable');
@@ -2484,13 +2567,57 @@ function updateVoiceUI() {
 Voice.onChange = () => { updateVoiceUI(); if (currentScreen === 'lobby' && room) renderLobby(); };
 
 /* ---------- Inicio ---------- */
-(function init() {
+// Ajuste muteAudio del SDK de CrazyGames (prioridad sobre el botón del juego)
+function syncSdkAudio() {
+  const m = CG.muted();
+  if (Sound.sdkMuted === m) return;
+  Sound.setSdkMuted(m);
+  const tgl = $('btn-mute');
+  if (tgl) tgl.textContent = (Sound.muted || m) ? '🔇' : '🔊';
+  if (!m && currentScreen === 'game' && race && room && room.phase === 'race' && !Music.playing && $('results').classList.contains('hidden')) {
+    Music.start();
+  }
+}
+
+function joinByCode(code) {
+  code = String(code || '').trim().toUpperCase().slice(0, 4);
+  if (!code || mySlot !== null) return;
+  $('code-input').value = code;
+  const ni = $('name-input');
+  if (ni && !ni.value.trim()) ni.value = t('namePh') + ' ' + (Math.floor(Math.random() * 90) + 10);
+  const b = $('btn-join');
+  if (b) b.click();
+}
+
+(async function init() {
+  // SDK de CrazyGames: si no estamos en su plataforma, CG.init() termina sin hacer nada
+  await CG.init();
+  // Idioma: primero el que guardó el jugador; si no, el locale de CrazyGames; si no, el navegador
+  if (!localStorage.getItem('rys_lang') && CG.getLocale()) {
+    lang = CG.getLocale().toLowerCase().startsWith('es') ? 'es' : 'en';
+    if (!STR[lang]) lang = 'es';
+  }
+  CG.onUser((u) => {
+    const ni = $('name-input');
+    if (ni && u && u.username && !localStorage.getItem('rys_name') && !ni.value.trim()) ni.value = String(u.username).slice(0, 14);
+  });
+  if (CG.muted()) Sound.setSdkMuted(true);
+  CG.onSettingsChange((s) => {
+    Sound.setSdkMuted(!!(s && s.muteAudio));
+    const tgl = $('btn-mute');
+    if (tgl) tgl.textContent = (Sound.muted || Sound.sdkMuted) ? '🔇' : '🔊';
+    updateVoiceUI();
+  });
   $('name-input').value = localStorage.getItem('rys_name') || '';
-  $('btn-mute').textContent = Sound.muted ? '🔇' : '🔊';
+  $('btn-mute').textContent = (Sound.muted || Sound.sdkMuted) ? '🔇' : '🔊';
   bindTouchControls();
   bindTurbo();
-  // PWA: registra el service worker para poder instalar el juego en el teléfono
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // PWA: solo se registra en el dominio propio (no dentro de CrazyGames)
+  if ('serviceWorker' in navigator && !CG.isPortal()) navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Reanudar el audio en un gesto del usuario (necesario en iOS)
+  const resumeAudio = () => { if (Sound.ctx && Sound.ctx.state === 'suspended') Sound.ctx.resume().catch(() => {}); };
+  document.addEventListener('touchend', resumeAudio, { passive: true });
+  document.addEventListener('click', resumeAudio, { passive: true });
   applyTexts();
   const params = new URLSearchParams(location.search);
   const invited = (params.get('sala') || params.get('code') || '').toUpperCase();
@@ -2500,7 +2627,18 @@ Voice.onChange = () => { updateVoiceUI(); if (currentScreen === 'lobby' && room)
     const ni = $('name-input');
     ni.focus();
   }
+  // Invitaciones de CrazyGames: si llega una invitación mientras el juego está abierto, entrar a esa sala
+  CG.onJoinRoom((p) => { if (p) joinByCode(p.code || p.room); });
   loadAssets();
   connect();
   requestAnimationFrame(frame);
+  // Enlace de invitación de CrazyGames o "multijugador instantáneo": entrar directo
+  setTimeout(() => {
+    const inv = CG.inviteParams();
+    if (inv && (inv.code || inv.room)) { joinByCode(inv.code || inv.room); return; }
+    if (CG.instantMultiplayer() && mySlot === null && !searching) {
+      const b = $('btn-create');
+      if (b) b.click();
+    }
+  }, 150);
 })();

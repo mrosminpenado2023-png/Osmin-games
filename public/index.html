@@ -66,6 +66,7 @@
             <span id="mic-status" class="mic-status"></span>
           </div>
           <p id="lobby-msg" class="msg"></p>
+          <button id="btn-reward" class="btn small reward-btn hidden" type="button">🎁 <span id="reward-label"></span></button>
           <div class="row">
             <button id="btn-ready" class="btn primary" data-i18n="ready">¡Listo!</button>
             <button id="btn-leave" class="btn ghost" data-i18n="leave">Salir</button>
@@ -101,6 +102,7 @@
         <label><span data-i18n="volSfx">Efectos</span><input id="vol-sfx" type="range" min="0" max="100" step="1" value="75"></label>
         <label><span data-i18n="volVoice">Voz</span><input id="vol-voice" type="range" min="0" max="100" step="1" value="85"></label>
       </div>
+      <div id="ad-overlay" class="ad-overlay hidden"><div class="ad-card"><span data-i18n="adText">Publicidad en curso…</span></div></div>
       <div id="results" class="results hidden">
         <div class="results-card">
           <h2 id="results-title"></h2>
@@ -114,6 +116,7 @@
       </div>
     </section>
   </div>
+  <script src="cg.js"></script>
   <script src="audio.js"></script>
   <script src="sky.js"></script>
   <script src="voice.js"></script>

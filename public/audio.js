@@ -25,7 +25,7 @@ AudioMix.load();
 const Sound = {
   ctx: null, muted: localStorage.getItem('rys_muted') === '1',
   master: null, buses: {}, noiseBuf: null,
-  musicDuck: 1, duckTimer: 0, voiceActive: false,
+  musicDuck: 1, duckTimer: 0, voiceActive: false, adMuted: false, sdkMuted: false,
   init() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -57,7 +57,9 @@ const Sound = {
   applyMix() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, v = AudioMix.vols;
-    this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, t, 0.02);
+    // Silencio total si el jugador lo pidió, si hay un anuncio o si CrazyGames pidió silenciar
+    const silent = this.muted || this.adMuted || this.sdkMuted;
+    this.master.gain.setTargetAtTime(silent ? 0 : 0.9, t, 0.02);
     // La música baja un poco cuando hay un impacto importante o alguien habla
     const duck = this.musicDuck * (this.voiceActive ? 0.55 : 1);
     this.buses.music.gain.setTargetAtTime(v.music * duck, t, 0.05);
@@ -78,7 +80,11 @@ const Sound = {
   },
   // Chat de voz (el juego aún no tiene chat): mientras alguien habla, la música baja
   setVoiceActive(on) { this.voiceActive = !!on; this.applyMix(); },
-  ok() { return !!(this.ctx && !this.muted); },
+  // Silencio temporal mientras se muestra un anuncio (CrazyGames)
+  setAdMuted(on) { this.adMuted = !!on; this.applyMix(); },
+  // Ajuste muteAudio del SDK de CrazyGames (tiene prioridad sobre el botón del juego)
+  setSdkMuted(on) { this.sdkMuted = !!on; if (this.sdkMuted) Music.stop(); this.applyMix(); },
+  ok() { return !!(this.ctx && !this.muted && !this.adMuted && !this.sdkMuted); },
 
   // Tono con envolvente y filtro. t = tiempo absoluto del AudioContext (segundos).
   toneAt(t, o) {
@@ -534,7 +540,7 @@ const Music = {
     set(this.g.track, MUSIC_TRACK_GAIN);
   },
   start() {
-    if (Sound.muted) return;
+    if (Sound.muted || Sound.adMuted || Sound.sdkMuted) return;
     Sound.init();
     if (!Sound.ctx || !this.g || this.playing) return;
     const c = Sound.ctx;

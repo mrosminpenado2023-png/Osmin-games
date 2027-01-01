@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "bun server.js",
-    "dev": "bun --watch server.js"
+    "dev": "bun --watch server.js",
+    "portal:zip": "bun tools/make-portal-zip.js"
   }
 }

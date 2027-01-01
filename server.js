@@ -42,6 +42,8 @@ const SKY_STORM_END = TRACK_LENGTH - 900;
 // Personajes disponibles: perro, unicornio, gato y DriloCoco
 const CHAR_LIST = ['dog', 'unicorn', 'cat', 'drilo'];
 
+const MAX_ROOMS = 300;          // tope de salas simultáneas
+const MAX_WS = 400;             // tope de conexiones simultáneas
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -215,7 +217,7 @@ function roomInfo(room, now) {
     practice: !!room.practice,
     world: room.world || 'jungle',
     players: room.players.map((p) => p ? {
-      slot: p.slot, id: p.id, name: p.name, character: p.character, ready: p.ready, connected: p.connected, isBot: !!p.isBot,
+      slot: p.slot, id: p.id, name: p.name, character: p.character, ready: p.ready, connected: p.connected, isBot: !!p.isBot, bonus: !!p.bonus,
     } : null),
   };
 }
@@ -244,6 +246,7 @@ function toLobby(room, now) {
   for (const p of room.players) {
     if (!p) continue;
     p.ready = false;
+    p.bonus = false;
     p.st = newState();
   }
   syncPracticeBot(room);
@@ -265,6 +268,8 @@ function startRace(room, now) {
     if (!p) continue;
     p.ready = false;
     p.st = newState();
+    // Premio de anuncio recompensado (solo práctica): empieza con un escudo en el inventario
+    if (p.bonus) { p.st.items.push('shield'); p.bonus = false; }
     if (p.isBot) p.bot = { decisions: new Map(), nextUse: now + 1500 + Math.random() * 2000 };
   }
   broadcast(room, roomInfo(room, now));
@@ -851,12 +856,18 @@ function syncPracticeBot(room) {
   bot.ready = !!human.character;
 }
 
+// Limpia el nombre del jugador y tapa palabras ofensivas (moderación básica de texto libre)
+const BAD_WORDS = /\b(mierda\w*|puta\w*|puto\w*|pendej[oa]\w*|cabr[oó]n\w*|gilipollas|joder|co[ñn]o|verga\w*|chinga\w*|fuck\w*|shit\w*|bitch\w*|cunt|asshole|nigg\w*)\b/gi;
+function cleanName(raw) {
+  return String(raw ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(BAD_WORDS, '***').replace(/\s+/g, ' ').trim().slice(0, 14);
+}
+
 function joinRoom(room, ws, name) {
   const slot = room.players[0] ? (room.players[1] ? -1 : 1) : 0;
   if (slot < 0) { sendTo(ws, { type: 'error', code: 'full' }); return; }
   const p = {
-    id: nextPid++, slot, ws, name: name || `Jugador ${slot + 1}`,
-    character: null, ready: false, connected: true, st: newState(),
+    id: nextPid++, slot, ws, name: cleanName(name) || `Jugador ${slot + 1}`,
+    character: null, ready: false, connected: true, bonus: false, st: newState(),
   };
   room.players[slot] = p;
   ws.data.room = room.code;
@@ -917,15 +928,22 @@ function tryMatch() {
 }
 
 function onMessage(ws, raw) {
-  let msg;
-  try { msg = JSON.parse(String(raw)); } catch { return; }
-  if (!msg || typeof msg !== 'object') return;
+  const text = String(raw);
+  if (text.length > 2048) return; // mensajes demasiado grandes: se ignoran
   const now = Date.now();
+  // Límite de mensajes por conexión: 150 en 3 segundos
+  if (!ws.data.rl) ws.data.rl = { t: now, n: 0 };
+  if (now - ws.data.rl.t > 3000) { ws.data.rl.t = now; ws.data.rl.n = 0; }
+  if (++ws.data.rl.n > 150) return;
+  let msg;
+  try { msg = JSON.parse(text); } catch { return; }
+  if (!msg || typeof msg !== 'object') return;
 
   if (msg.type === 'quick') {
     // Entrar en la cola de emparejamiento aleatorio
     if (ws.data.room || ws.data.queued) return;
-    ws.data.qname = String(msg.name ?? '').trim().slice(0, 14);
+    if (matchQueue.length >= 100) { sendTo(ws, { type: 'error', code: 'busy' }); return; }
+    ws.data.qname = cleanName(msg.name);
     ws.data.queued = true;
     matchQueue.push(ws);
     sendTo(ws, { type: 'queued' });
@@ -940,11 +958,12 @@ function onMessage(ws, raw) {
   if (msg.type === 'create') {
     if (ws.data.room) return;
     removeFromQueue(ws);
+    if (rooms.size >= MAX_ROOMS) { sendTo(ws, { type: 'error', code: 'busy' }); return; }
     const code = makeCode();
     const room = newRoom(code);
     if (WORLD_LIST.includes(msg.world)) room.world = msg.world;
     rooms.set(code, room);
-    joinRoom(room, ws, String(msg.name ?? '').trim().slice(0, 14));
+    joinRoom(room, ws, msg.name);
     if (msg.practice && !room.players[1]) {
       room.practice = true;
       addBot(room);
@@ -958,7 +977,7 @@ function onMessage(ws, raw) {
     const code = String(msg.code ?? '').trim().toUpperCase();
     const room = rooms.get(code);
     if (!room) { sendTo(ws, { type: 'error', code: 'notfound' }); return; }
-    joinRoom(room, ws, String(msg.name ?? '').trim().slice(0, 14));
+    joinRoom(room, ws, msg.name);
     return;
   }
 
@@ -1011,8 +1030,16 @@ function onMessage(ws, raw) {
     useItem(room, p, Number(msg.slot), now);
   } else if (msg.type === 'turbo') {
     useTurbo(room, p, now);
+  } else if (msg.type === 'bonus') {
+    // Recompensa de anuncio: solo en práctica y antes de empezar la carrera
+    if (room.practice && room.phase === 'lobby' && p.slot === 0 && !p.bonus) {
+      p.bonus = true;
+      broadcast(room, roomInfo(room, now));
+    }
   }
 }
+
+let wsCount = 0;
 
 function listen(port, hostname) {
   return Bun.serve({
@@ -1024,6 +1051,11 @@ function listen(port, hostname) {
         if (srv.upgrade(req, { data: { room: null, slot: -1 } })) return undefined;
         return new Response('WebSocket upgrade failed', { status: 400 });
       }
+      // Solo se permite incrustar el juego en CrazyGames (web y apps) o en el propio dominio
+      const secHeaders = {
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "frame-ancestors 'self' https://*.crazygames.com capacitor://*.crazygames.com",
+      };
       let pathname;
       try { pathname = decodeURIComponent(url.pathname); } catch { return new Response('Bad request', { status: 400 }); }
       if (pathname === '/') pathname = '/index.html';
@@ -1033,13 +1065,17 @@ function listen(port, hostname) {
       return file.exists().then((ok) => {
         if (!ok) return new Response('Not found', { status: 404 });
         const ext = path.extname(filePath).toLowerCase();
-        return new Response(file, { headers: { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' } });
+        return new Response(file, { headers: { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ...secHeaders } });
       });
     },
     websocket: {
-      open(ws) { ws.data.room = null; ws.data.slot = -1; ws.data.queued = false; },
+      open(ws) {
+        if (wsCount >= MAX_WS) { try { ws.close(); } catch { /* ignorar */ } return; }
+        wsCount++;
+        ws.data.room = null; ws.data.slot = -1; ws.data.queued = false; ws.data.rl = { t: Date.now(), n: 0 };
+      },
       message(ws, raw) { onMessage(ws, raw); },
-      close(ws) { removeFromQueue(ws); leaveRoom(ws); },
+      close(ws) { wsCount = Math.max(0, wsCount - 1); removeFromQueue(ws); leaveRoom(ws); },
     },
   });
 }
