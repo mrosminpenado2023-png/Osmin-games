@@ -983,7 +983,9 @@ function renderHalf(slot, y0, W, halfH, now, dt) {
   d.x += (ps.x - d.x) * lerp;
   d.y += (ps.y - d.y) * lerp;
 
-  const k = W / 1150;                       // px de pantalla por px de mundo
+  // px de pantalla por px de mundo: en pantallas anchas y bajas (computadora) se aleja
+  // la cámara para que el personaje no se vea gigante; en celular queda igual.
+  const k = Math.min(W / 1150, halfH / 560);
   const worldW = W / k;
   const camX = d.x - worldW * 0.30;
   const groundY = y0 + halfH * 0.78 + Math.min(80, Math.max(0, d.y) * 0.5);
