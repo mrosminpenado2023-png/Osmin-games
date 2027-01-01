@@ -67,7 +67,8 @@ function buildTracks(seed, world = 'jungle') {
     plan.push({
       type, x: cursor, len,
       variant: Math.floor(pr() * 3),
-      box: pr() < 0.55 && i > 0,
+      // Menos cajas misteriosas: ~1 de cada 3 obstáculos, para que el rival no se aleje tanto
+      box: pr() < 0.32 && i > 0,
       boxHigh: pr() < 0.5,
       boxOff: pr(),
     });
