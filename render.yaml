@@ -1,0 +1,13 @@
+# Configuración de Render para Rescata tu Zapato (Bun + WebSocket)
+services:
+  - type: web
+    name: rescata-tu-zapato
+    runtime: node
+    plan: free
+    buildCommand: bun install
+    startCommand: bun run start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production

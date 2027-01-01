@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rescata tu Zapato · Rescue Your Shoe</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Inicio -->
+    <section id="screen-home" class="screen active">
+      <div class="home-card">
+        <div class="lang-row">
+          <button id="lang-es" class="lang-btn">ES</button>
+          <button id="lang-en" class="lang-btn">EN</button>
+        </div>
+        <h1 class="title"><span data-i18n="title1">RESCATA TU</span> <em data-i18n="title2">ZAPATO</em></h1>
+        <p class="subtitle" data-i18n="subtitle">Dos jugadores, dos recorridos, dos zapatos.</p>
+        <label class="field">
+          <span data-i18n="nameLabel">Tu nombre</span>
+          <input id="name-input" maxlength="14" autocomplete="off" data-i18n-ph="namePh" placeholder="Jugador">
+        </label>
+        <div class="home-buttons row">
+          <button id="btn-quick" class="btn quick" data-i18n="quick">🎲 Buscar rival al azar</button>
+        </div>
+        <div class="home-buttons row">
+          <button id="btn-create" class="btn primary" data-i18n="create">Crear sala</button>
+          <button id="btn-practice" class="btn bot" data-i18n="practice">Practicar con un bot</button>
+        </div>
+        <div class="join-row">
+          <input id="code-input" maxlength="4" autocomplete="off" spellcheck="false" data-i18n-ph="codePh" placeholder="CÓDIGO">
+          <button id="btn-join" class="btn secondary" data-i18n="join">Entrar</button>
+        </div>
+        <p id="home-msg" class="msg"></p>
+        <p class="howto" data-i18n="howto"></p>
+      </div>
+    </section>
+
+    <!-- Sala previa -->
+    <section id="screen-lobby" class="screen">
+      <div class="lobby-card">
+        <div class="lobby-head">
+          <div>
+            <h2 data-i18n="lobbyTitle">Sala de espera</h2>
+            <div id="room-code" class="room-code">----</div>
+          </div>
+          <button id="btn-copy" class="btn small">🔗 <span data-i18n="copyLink">Copiar enlace</span></button>
+        </div>
+        <div class="world-pick">
+          <div class="world-head"><span class="world-label" data-i18n="worldLabel">Mundo</span><span id="world-note" class="world-note"></span></div>
+          <div id="world-btns" class="world-btns"></div>
+        </div>
+        <div id="lobby-players" class="lobby-players"></div>
+        <div class="lobby-foot">
+          <div id="voice-row" class="voice-row">
+            <button id="btn-mic" class="btn small mic-btn" type="button"><span class="mic-ico">🎙️</span> <span id="mic-label">Activar micrófono</span></button>
+            <span id="mic-status" class="mic-status"></span>
+          </div>
+          <p id="lobby-msg" class="msg"></p>
+          <div class="row">
+            <button id="btn-ready" class="btn primary" data-i18n="ready">¡Listo!</button>
+            <button id="btn-leave" class="btn ghost" data-i18n="leave">Salir</button>
+          </div>
+        </div>
+        <div id="countdown" class="countdown hidden"></div>
+      </div>
+    </section>
+
+    <!-- Carrera -->
+    <section id="screen-game" class="screen">
+      <canvas id="game-canvas"></canvas>
+      <button id="btn-mute" class="mute-btn" title="Sonido">🔊</button>
+      <button id="btn-mic-game" class="mute-btn mic-game-btn hidden" type="button" title="Micrófono">🎙️</button>
+      <button id="btn-vol" class="mute-btn vol-btn" title="Volumen">🎚️</button>
+      <div id="voice-toast" class="voice-toast hidden"></div>
+      <div id="vol-panel" class="vol-panel hidden">
+        <label><span data-i18n="volMusic">Música</span><input id="vol-music" type="range" min="0" max="100" step="1" value="65"></label>
+        <label><span data-i18n="volPower">Poderes</span><input id="vol-power" type="range" min="0" max="100" step="1" value="90"></label>
+        <label><span data-i18n="volSfx">Efectos</span><input id="vol-sfx" type="range" min="0" max="100" step="1" value="75"></label>
+        <label><span data-i18n="volVoice">Voz</span><input id="vol-voice" type="range" min="0" max="100" step="1" value="85"></label>
+      </div>
+      <div id="results" class="results hidden">
+        <div class="results-card">
+          <h2 id="results-title"></h2>
+          <canvas id="results-char" width="420" height="340" aria-hidden="true"></canvas>
+          <p id="results-sub"></p>
+          <div class="row">
+            <button id="btn-rematch" class="btn primary" data-i18n="rematch">Revancha</button>
+            <button id="btn-home" class="btn ghost" data-i18n="leave">Salir</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="audio.js"></script>
+  <script src="sky.js"></script>
+  <script src="voice.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
