@@ -700,7 +700,7 @@ input:focus { border-color: #ffd166; background: #33200f; }
   #screen-lobby .pcard-head { margin-bottom: 4px; gap: 6px; }
   #screen-lobby .badge { font-size: 11px; padding: 2px 8px; }
   #screen-lobby .pname { font-size: 14px; max-width: 140px; }
-  #screen-lobby .you-tag { font-size: 10px; padding: 1px 6px; }
+  #screen-lobby .you-tag { font-size: 11px; padding: 1px 6px; }
   #screen-lobby .chars { gap: 5px; }
   #screen-lobby .chars .charcard { padding: 3px 4px 2px; border-width: 2px; border-radius: 10px; }
   #screen-lobby .charcard img, #screen-lobby .charcard .ph { max-width: 56px; }
