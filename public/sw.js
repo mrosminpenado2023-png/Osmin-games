@@ -2,7 +2,7 @@
 // El código y las páginas van primero a la red (para tener siempre la última versión).
 // Las imágenes y la música se guardan en el teléfono para cargar más rápido.
 // Solo se registra cuando el juego se abre en su propio dominio (no dentro de CrazyGames).
-const CACHE = 'rys-v2';
+const CACHE = 'rys-v3';
 const BASE = new URL('./', self.location.href); // carpeta donde vive sw.js (rutas relativas)
 const SHELL = [
   './', 'index.html', 'style.css', 'cg.js', 'audio.js', 'sky.js', 'voice.js', 'game.js',

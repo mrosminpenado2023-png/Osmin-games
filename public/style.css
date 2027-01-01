@@ -711,3 +711,9 @@ input:focus { border-color: #ffd166; background: #33200f; }
   #screen-lobby #btn-ready, #screen-lobby #btn-leave { padding: 5px 20px; font-size: 15px; border-radius: 12px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #1c6f33; }
   #screen-lobby #btn-leave { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #5f1815; }
 }
+
+/* Muñecos de inicio: más cerca del panel de botones en pantallas anchas */
+@media (min-width: 1180px) {
+  .d-croc { left: clamp(20px, 8.5vw, 130px); }
+  .d-dog { right: clamp(20px, 8.5vw, 130px); }
+}
