@@ -512,6 +512,13 @@ const Music = {
         const el = new window.Audio('assets/music.mp3');
         el.loop = true;
         el.preload = 'auto';
+        // Por si el navegador no respeta el bucle: si la pista termina con la carrera en marcha, vuelve a empezar
+        el.addEventListener('ended', () => {
+          if (!Music.playing) return;
+          try { el.currentTime = 0; } catch { /* ignorar */ }
+          const p = el.play();
+          if (p && p.catch) p.catch(() => {});
+        });
         const src = c.createMediaElementSource(el);
         src.connect(this.g.track);
         this.el = el;
@@ -548,6 +555,7 @@ const Music = {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
     // Suena el archivo de música desde el principio, en bucle
     if (this.el) {
+      this.el.loop = true;
       try { this.el.currentTime = 0; } catch { /* ignorar */ }
       const p = this.el.play();
       if (p && p.catch) p.catch(() => {});
