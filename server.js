@@ -436,22 +436,34 @@ function stepPlayer(room, slot, now, dt) {
         addEv(room, slot, 'trip');
       }
     }
-    // Cajas misteriosas
-    for (const b of tr.boxes) {
-      if (dyn.boxesTaken.includes(b.id)) continue;
-      if (s.items.length >= MAX_ITEMS) continue;
-      if (Math.abs(s.x - b.x) > 38) continue;
-      if (s.y + bodyH > b.by - 30 && s.y < b.by + 30) {
-        dyn.boxesTaken.push(b.id);
-        const item = POWER_LIST[Math.floor(Math.random() * POWER_LIST.length)];
-        s.items.push(item);
-        addEv(room, slot, 'pickup', item);
-      }
-    }
   }
 
   // Meta
   if (s.x >= TRACK_LENGTH - 40) finishRace(room, slot, now);
+}
+
+// Cajas misteriosas: se pueden tomar aunque el jugador tenga escudo, esté en burbuja,
+// caído o congelado. Dentro de la burbuja se toman sin importar la altura de la caja.
+function collectBoxes(room, slot, now) {
+  const p = room.players[slot];
+  const s = p ? p.st : null;
+  if (!s || s.finished) return;
+  const tr = room.tracks[slot];
+  const dyn = room.dyn[slot];
+  const bubbled = now < s.bubbleUntil;
+  const sliding = now < s.slideUntil && s.y <= 0.001;
+  const bodyH = sliding ? SLIDE_H : PLAYER_H;
+  for (const b of tr.boxes) {
+    if (dyn.boxesTaken.includes(b.id)) continue;
+    if (s.items.length >= MAX_ITEMS) continue;
+    if (Math.abs(s.x - b.x) > 38) continue;
+    const reach = bubbled || (s.y + bodyH > b.by - 30 && s.y < b.by + 30);
+    if (!reach) continue;
+    dyn.boxesTaken.push(b.id);
+    const item = POWER_LIST[Math.floor(Math.random() * POWER_LIST.length)];
+    s.items.push(item);
+    addEv(room, slot, 'pickup', item);
+  }
 }
 
 function stepHazards(room, slot, now, dt) {
@@ -546,6 +558,7 @@ function stepHazards(room, slot, now, dt) {
 function stepSlot(room, slot, now, dt) {
   triggerTrackEvents(room, slot, now);
   stepPlayer(room, slot, now, dt);
+  collectBoxes(room, slot, now);
   stepHazards(room, slot, now, dt);
 }
 
@@ -635,7 +648,7 @@ function botControl(room, p, now) {
     }
   }
 
-  const canUse = !s.finished && now >= s.downUntil && now >= s.frozenUntil && now >= s.pitUntil;
+  const canUse = !s.finished && now >= s.frozenUntil && now >= s.pitUntil;
   if (canUse && s.items.length && now >= bot.nextUse) {
     const incoming = room.hazards[slot].some((h) => h.kind !== 'blocked' && h.kind !== 'rock');
     let idx = 0;
@@ -650,7 +663,8 @@ function botControl(room, p, now) {
 function useItem(room, p, idx, now) {
   if (room.phase !== 'race') return;
   const s = p.st;
-  if (s.finished || now < s.downUntil || now < s.frozenUntil || now < s.pitUntil) return;
+  // Se puede usar un objeto aunque estés caído tras un golpe; solo bloquean el hielo y el pozo.
+  if (s.finished || now < s.frozenUntil || now < s.pitUntil) return;
   if (!Number.isInteger(idx) || idx < 0 || idx >= s.items.length) return;
   const item = s.items[idx];
 
