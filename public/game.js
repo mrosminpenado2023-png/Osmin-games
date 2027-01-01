@@ -2173,8 +2173,8 @@ function drawHUD(slot, y0, W, halfH, ps, local, now) {
     }
   }
 
-  // ---- Pista de controles (solo el jugador local) ----
-  if (local) {
+  // ---- Pista de controles (solo el jugador local; en celular sobran los botones en pantalla) ----
+  if (local && !TOUCH_UI) {
     ctx.save();
     ctx.font = '700 ' + Math.round(12.5 * u) + 'px Segoe UI, sans-serif';
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
@@ -2209,8 +2209,11 @@ function frame(now) {
     ctx.fillRect(0, 0, W, H);
 
     try {
-      renderHalf(0, 0, W, halfH, now, dt);
-      renderHalf(1, halfH, W, halfH, now, dt);
+      // Tu personaje siempre se ve abajo (junto a los botones táctiles) y el rival arriba.
+      const bottomSlot = mySlot === 1 ? 1 : 0;
+      const topSlot = 1 - bottomSlot;
+      renderHalf(topSlot, 0, W, halfH, now, dt);
+      renderHalf(bottomSlot, halfH, W, halfH, now, dt);
 
       // línea divisoria
       ctx.fillStyle = 'rgba(0,0,0,0.75)';
