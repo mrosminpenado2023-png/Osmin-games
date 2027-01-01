@@ -50,6 +50,7 @@ const STR = {
     waitingRivalShort: 'Esperando al rival…',
     items: { fist: 'Puño sorpresa', bubble: 'Burbuja de jabón', freeze: 'Congelamiento', shield: 'Escudo', banana: 'Banana' },
     meters: 'Meta {n} m', timer: 'Tiempo',
+    turbo: '⚡ TURBO',
   },
   en: {
     title1: 'RESCUE YOUR', title2: 'SHOE',
@@ -95,6 +96,7 @@ const STR = {
     waitingRivalShort: 'Waiting for the rival…',
     items: { fist: 'Surprise fist', bubble: 'Soap bubble', freeze: 'Freeze', shield: 'Shield', banana: 'Banana' },
     meters: 'Goal {n} m', timer: 'Time',
+    turbo: '⚡ TURBO',
   },
 };
 
@@ -666,6 +668,11 @@ function processEvents(ev) {
         spawnParts(e.slot, px, py + 60, 16, ['#ffffff', '#bae6fd', '#e0e7ff'], true);
         sfx.gust(local ? 1 : 0.7);
         break;
+      case 'turbo':
+        // Turbo de alcance: chispas y ráfaga de aire
+        spawnParts(e.slot, px, py + 80, 26, ['#fde047', '#ffffff', '#fb923c', '#38bdf8'], true);
+        sfx.gust(local ? 1 : 0.6);
+        break;
       case 'win':
         // Se corta la música de carrera y suena la fanfarria de victoria
         Music.stop(0.22);
@@ -731,6 +738,35 @@ function pollGamepad() {
   edge(2, () => send({ type: 'use', slot: 0 }));
   edge(3, () => send({ type: 'use', slot: 1 }));
   edge(5, () => send({ type: 'use', slot: 2 }));
+}
+
+/* ---------- Turbo de alcance (mismo valor que el servidor: 50 px = 1 m) ---------- */
+const TURBO_GAP = 750; // 15 metros
+let turboHideUntil = 0;
+
+function updateTurboUI() {
+  const b = $('btn-turbo');
+  if (!b) return;
+  const players = lastState && lastState.players;
+  const me = players && mySlot != null ? players[mySlot] : null;
+  const foe = players && mySlot != null ? players[1 - mySlot] : null;
+  const show = !!(currentScreen === 'game' && room && room.phase === 'race' && me && foe
+    && !me.finished && !foe.finished && (foe.x - me.x) >= TURBO_GAP
+    && performance.now() >= turboHideUntil);
+  b.classList.toggle('hidden', !show);
+  b.textContent = t('turbo');
+}
+
+function bindTurbo() {
+  const b = $('btn-turbo');
+  if (!b) return;
+  b.addEventListener('click', () => {
+    Sound.init();
+    if (!room || room.phase !== 'race') return;
+    turboHideUntil = performance.now() + 1500;
+    b.classList.add('hidden');
+    send({ type: 'turbo' });
+  });
 }
 
 /* ---------- Entrada táctil: botones en pantalla para celular ---------- */
@@ -2198,6 +2234,7 @@ function frame(now) {
   lastFrame = now;
   pollGamepad();
   touchUI();
+  updateTurboUI();
   updateCountdown();
   Voice.tick(now);
 
@@ -2430,6 +2467,7 @@ Voice.onChange = () => { updateVoiceUI(); if (currentScreen === 'lobby' && room)
   $('name-input').value = localStorage.getItem('rys_name') || '';
   $('btn-mute').textContent = Sound.muted ? '🔇' : '🔊';
   bindTouchControls();
+  bindTurbo();
   applyTexts();
   const params = new URLSearchParams(location.search);
   const invited = (params.get('sala') || params.get('code') || '').toUpperCase();

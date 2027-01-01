@@ -23,6 +23,9 @@ const BUBBLE_MS = 1600;       // atrapado flotando en la burbuja
 const BUBBLE_DOWN_MS = 900;   // tras reventar la burbuja, caída corta
 const FREEZE_MS = 2000;       // congelado 2 segundos
 const SHIELD_MS = 6000;
+const TURBO_GAP = 750;         // 15 metros (50 px = 1 m): si el rival se aleja más, aparece el turbo
+const TURBO_BEHIND = 110;      // el turbo te deja justo detrás del rival
+const TURBO_SHIELD_MS = 4000;  // escudo que se activa junto con el turbo
 const TRAP_LIFE_MS = 8000;    // la banana queda en el suelo como trampa
 const START_X = 60;
 const MAX_ITEMS = 3;
@@ -161,7 +164,7 @@ function newState() {
   return {
     x: START_X, y: 0, vy: 0,
     slideUntil: 0, slideStart: 0, slideHold: false, downUntil: 0, downKind: null,
-    frozenUntil: 0, shieldUntil: 0, invulnUntil: 0,
+    frozenUntil: 0, shieldUntil: 0, invulnUntil: 0, turboUntil: 0,
     bubbleUntil: 0, popped: false, thawDone: false,
     pushUntil: 0, pushVx: 0,
     pitUntil: 0, pitStartX: 0,
@@ -657,6 +660,12 @@ function botControl(room, p, now) {
     useItem(room, p, idx, now);
     bot.nextUse = now + 1800 + Math.random() * 2400;
   }
+  // Turbo de alcance: el bot también lo usa si el rival se aleja más de 15 metros
+  const foeP = room.players[1 - slot];
+  if (foeP && foeP.st && !foeP.st.finished && now >= (bot.nextTurbo || 0) && foeP.st.x - s.x >= TURBO_GAP + 80) {
+    useTurbo(room, p, now);
+    bot.nextTurbo = now + 4000;
+  }
 }
 
 // ---------- Objetos ----------
@@ -690,6 +699,29 @@ function useItem(room, p, idx, now) {
   addEv(room, ts, 'incoming', item);
 }
 
+// Turbo de alcance: el que va perdiendo por 15 metros o más salta justo detrás del rival,
+// con escudo activo para que los obstáculos no le afecten.
+function useTurbo(room, p, now) {
+  if (room.phase !== 'race') return;
+  const s = p.st;
+  const foe = room.players[1 - p.slot];
+  const f = foe && foe.st;
+  if (!f || !s || s.finished || f.finished) return;
+  if (f.x - s.x < TURBO_GAP) return;
+  if (now < s.turboUntil) return;
+  s.x = Math.max(20, Math.min(TRACK_LENGTH - 80, f.x - TURBO_BEHIND));
+  s.y = 0; s.vy = 0;
+  s.downUntil = 0; s.downKind = null;
+  s.frozenUntil = 0; s.bubbleUntil = 0; s.popped = true;
+  s.slideUntil = 0; s.slideHold = false;
+  s.pushUntil = 0; s.pitUntil = 0;
+  s.invulnUntil = now + 800;
+  s.shieldUntil = Math.max(s.shieldUntil, now + TURBO_SHIELD_MS);
+  s.turboUntil = now + 1200;
+  addEv(room, p.slot, 'turbo');
+  addEv(room, p.slot, 'use', 'shield');
+}
+
 // ---------- Estado para los clientes ----------
 function raceState(room, now) {
   return {
@@ -705,6 +737,7 @@ function raceState(room, now) {
       return {
         slot, x: r2(s.x), y: r2(s.y),
         slideMs: Math.max(0, s.slideUntil - now),
+        turboMs: Math.max(0, s.turboUntil - now),
         downMs: Math.max(0, s.downUntil - now),
         downKind: now < s.downUntil ? s.downKind : null,
         frozenMs: Math.max(0, s.frozenUntil - now),
@@ -949,6 +982,8 @@ function onMessage(ws, raw) {
     }
   } else if (msg.type === 'use') {
     useItem(room, p, Number(msg.slot), now);
+  } else if (msg.type === 'turbo') {
+    useTurbo(room, p, now);
   }
 }
 
